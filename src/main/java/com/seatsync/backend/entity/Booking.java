@@ -30,4 +30,6 @@ public class Booking {
 
     private BigDecimal totalAmount;
     private LocalDateTime bookedAt = LocalDateTime.now();
+    @Enumerated(EnumType.STRING)
+    private BookingStatus status = BookingStatus.CONFIRMED;
 }
