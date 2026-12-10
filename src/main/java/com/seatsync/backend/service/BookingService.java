@@ -2,9 +2,11 @@ package com.seatsync.backend.service;
 
 import com.seatsync.backend.dto.BookingRequest;
 import com.seatsync.backend.dto.BookingResponse;
+import com.seatsync.backend.dto.SeatUpdate;
 import com.seatsync.backend.entity.*;
 import com.seatsync.backend.repository.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +25,7 @@ public class BookingService {
     private final ShowSeatRepository showSeatRepository;
     private final ShowTimeRepository showTimeRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public BookingResponse confirm(BookingRequest r, String email) {
@@ -62,6 +65,8 @@ public class BookingService {
         b.setSeats(new ArrayList<>(seats));
         b.setTotalAmount(show.getPrice().multiply(BigDecimal.valueOf(seats.size())));
         bookingRepository.save(b);
+        events.publishEvent(new SeatUpdate(show.getId(),
+                seats.stream().map(ShowSeat::getId).toList(), SeatStatus.BOOKED));
         return toResponse(b);
     }
 
@@ -84,6 +89,8 @@ public class BookingService {
             ss.setLockExpiry(null);
         }
         b.setStatus(BookingStatus.CANCELLED);
+        events.publishEvent(new SeatUpdate(b.getShowTime().getId(),
+                b.getSeats().stream().map(ShowSeat::getId).toList(), SeatStatus.AVAILABLE));
         return toResponse(b);
     }
 

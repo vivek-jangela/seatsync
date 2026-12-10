@@ -2,21 +2,20 @@ package com.seatsync.backend.service;
 
 import com.seatsync.backend.dto.LockResponse;
 import com.seatsync.backend.dto.SeatResponse;
+import com.seatsync.backend.dto.SeatUpdate;
 import com.seatsync.backend.entity.SeatStatus;
 import com.seatsync.backend.entity.ShowSeat;
 import com.seatsync.backend.entity.User;
 import com.seatsync.backend.repository.ShowSeatRepository;
 import com.seatsync.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -24,6 +23,7 @@ public class SeatService {
     private static final int LOCK_MINUTES = 5;
     private final ShowSeatRepository showSeatRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher events;
 
     public List<SeatResponse> getSeatMap(Long showId) {
         List<ShowSeat> list = showSeatRepository.findByShowTimeIdOrderBySeatId(showId);
@@ -34,6 +34,24 @@ public class SeatService {
         return list.stream()
                 .map(ss -> new SeatResponse(ss.getId(), ss.getSeat().getSeatNumber(), effectiveStatus(ss, now)))
                 .toList();
+    }
+    @Transactional
+    public int releaseExpiredLocks() {
+        List<ShowSeat> expired = showSeatRepository
+                .findByStatusAndLockExpiryBefore(SeatStatus.LOCKED, LocalDateTime.now());
+        if (expired.isEmpty()) return 0;
+
+        Map<Long, List<Long>> byShow = new HashMap<>();
+        for (ShowSeat ss : expired) {
+            ss.setStatus(SeatStatus.AVAILABLE);
+            ss.setLockedBy(null);
+            ss.setLockExpiry(null);
+            byShow.computeIfAbsent(ss.getShowTime().getId(), k -> new ArrayList<>()).add(ss.getId());
+        }
+        showSeatRepository.saveAll(expired);
+        byShow.forEach((showId, ids) ->
+                events.publishEvent(new SeatUpdate(showId, ids, SeatStatus.AVAILABLE)));
+        return expired.size();
     }
 
     @Transactional
@@ -55,6 +73,7 @@ public class SeatService {
             }
         }
 
+
         LocalDateTime expiry = now.plusMinutes(LOCK_MINUTES);
         for (ShowSeat ss : seats) {
             ss.setStatus(SeatStatus.LOCKED);
@@ -62,6 +81,7 @@ public class SeatService {
             ss.setLockExpiry(expiry);
         }
         showSeatRepository.saveAll(seats);
+        events.publishEvent(new SeatUpdate(showId, new ArrayList<>(unique), SeatStatus.LOCKED));
         return new LockResponse(new ArrayList<>(unique), expiry);
     }
 
