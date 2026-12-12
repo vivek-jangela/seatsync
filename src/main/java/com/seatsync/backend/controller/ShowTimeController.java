@@ -1,5 +1,6 @@
 package com.seatsync.backend.controller;
 
+import com.seatsync.backend.dto.ShowDetailsResponse;
 import com.seatsync.backend.dto.ShowTimeRequest;
 import com.seatsync.backend.entity.ShowTime;
 import com.seatsync.backend.service.ShowTimeService;
@@ -22,5 +23,9 @@ public class ShowTimeController {
     @PostMapping("/shows")
     public ShowTime create(@Valid @RequestBody ShowTimeRequest r) {
         return showTimeService.create(r);
+    }
+    @GetMapping("/shows/{id}")
+    public ShowDetailsResponse details(@PathVariable Long id) {
+        return showTimeService.getDetails(id);
     }
 }

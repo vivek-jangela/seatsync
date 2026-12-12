@@ -23,7 +23,7 @@ public class SeatService {
     private static final int LOCK_MINUTES = 5;
     private final ShowSeatRepository showSeatRepository;
     private final UserRepository userRepository;
-    private final ApplicationEventPublisher events;
+    private final ApplicationEventPublisher eventPublisher;
 
     public List<SeatResponse> getSeatMap(Long showId) {
         List<ShowSeat> list = showSeatRepository.findByShowTimeIdOrderBySeatId(showId);
@@ -34,6 +34,27 @@ public class SeatService {
         return list.stream()
                 .map(ss -> new SeatResponse(ss.getId(), ss.getSeat().getSeatNumber(), effectiveStatus(ss, now)))
                 .toList();
+    }
+    @Transactional
+    public void releaseSeats(Long showId, List<Long> showSeatIds, String email) {
+        List<ShowSeat> seats = showSeatRepository.findByIdInAndShowTimeId(showSeatIds, showId);
+        List<Long> released = new ArrayList<>();
+
+        for (ShowSeat s : seats) {
+            boolean mine = s.getStatus() == SeatStatus.LOCKED
+                    && s.getLockedBy() != null
+                    && s.getLockedBy().getEmail().equals(email);
+            if (mine) {
+                s.setStatus(SeatStatus.AVAILABLE);
+                s.setLockedBy(null);
+                s.setLockExpiry(null);
+                released.add(s.getId());
+            }
+        }
+
+        if (!released.isEmpty()) {
+            eventPublisher.publishEvent(new SeatUpdate(showId, released, SeatStatus.AVAILABLE));
+        }
     }
     @Transactional
     public int releaseExpiredLocks() {
@@ -50,7 +71,7 @@ public class SeatService {
         }
         showSeatRepository.saveAll(expired);
         byShow.forEach((showId, ids) ->
-                events.publishEvent(new SeatUpdate(showId, ids, SeatStatus.AVAILABLE)));
+                eventPublisher.publishEvent(new SeatUpdate(showId, ids, SeatStatus.AVAILABLE)));
         return expired.size();
     }
 
@@ -81,7 +102,7 @@ public class SeatService {
             ss.setLockExpiry(expiry);
         }
         showSeatRepository.saveAll(seats);
-        events.publishEvent(new SeatUpdate(showId, new ArrayList<>(unique), SeatStatus.LOCKED));
+        eventPublisher.publishEvent(new SeatUpdate(showId, new ArrayList<>(unique), SeatStatus.LOCKED));
         return new LockResponse(new ArrayList<>(unique), expiry);
     }
 
@@ -99,4 +120,5 @@ public class SeatService {
         return st == SeatStatus.LOCKED && ss.getLockedBy() != null
                 && ss.getLockedBy().getId().equals(user.getId());
     }
+
 }

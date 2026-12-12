@@ -6,6 +6,7 @@ import com.seatsync.backend.dto.SeatResponse;
 import com.seatsync.backend.service.SeatService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
@@ -27,4 +28,18 @@ public class SeatController {
                              Authentication auth) {
         return seatService.lockSeats(showId, r.getShowSeatIds(), auth.getName());
     }
+//    @PostMapping("/api/shows/{showId}/seats/release")
+//    public ResponseEntity<Void> release(@PathVariable Long showId,
+//                                        @Valid @RequestBody LockRequest request,
+//                                        Authentication auth) {
+//        seatService.releaseSeats(showId, request.getShowSeatIds(), auth.getName());
+//        return ResponseEntity.noContent().build();
+//    }
+@PostMapping("/release")
+public ResponseEntity<Void> release(@PathVariable Long showId,
+                                    @Valid @RequestBody LockRequest request,
+                                    Authentication auth) {
+    seatService.releaseSeats(showId, request.getShowSeatIds(), auth.getName());
+    return ResponseEntity.noContent().build();
+}
 }

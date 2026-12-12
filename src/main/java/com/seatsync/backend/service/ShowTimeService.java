@@ -1,5 +1,6 @@
 package com.seatsync.backend.service;
 
+import com.seatsync.backend.dto.ShowDetailsResponse;
 import com.seatsync.backend.dto.ShowTimeRequest;
 import com.seatsync.backend.entity.Seat;
 import com.seatsync.backend.entity.ShowSeat;
@@ -48,5 +49,15 @@ public class ShowTimeService {
         }).toList();
         showSeatRepository.saveAll(showSeats);
         return saved;
+    }
+    public ShowDetailsResponse getDetails(Long id) {
+        ShowTime show = showTimeRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Show not found"));
+        return new ShowDetailsResponse(
+                show.getId(),
+                show.getMovie().getTitle(),
+                show.getScreen(),
+                show.getStartTime(),
+                show.getPrice());
     }
 }

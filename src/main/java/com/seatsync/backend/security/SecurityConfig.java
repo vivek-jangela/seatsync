@@ -48,7 +48,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/error", "/api/auth/**","/ws/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/movies/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/shows/*/seats/lock").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/shows/*/seats/lock", "/api/shows/*/seats/release").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/movies/**", "/api/shows/**").hasRole("ADMIN")
 
                         .anyRequest().authenticated())
